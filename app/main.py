@@ -33,7 +33,7 @@ from .services import (STATUS_LABELS, STATUS_STEPS, ACTIONS_LABELS, log_event,
                        possible_actions,advance_agreement)
 from .storage import save_file, get_file, validate_file, safe_filename
 
-app=FastAPI(title="Цифра — ЭДО практики",docs_url=None,redoc_url=None,openapi_url=None)
+app=FastAPI(title="1С:Университет — учебный прототип",docs_url=None,redoc_url=None,openapi_url=None)
 from .ukep_routes import router as ukep_router
 app.include_router(ukep_router)
 allowed_hosts=[x.strip() for x in settings.ALLOWED_HOSTS.split(",") if x.strip()]
@@ -41,7 +41,7 @@ if os.environ.get("RENDER_EXTERNAL_HOSTNAME"):
     allowed_hosts.append(os.environ["RENDER_EXTERNAL_HOSTNAME"])
 app.add_middleware(TrustedHostMiddleware,allowed_hosts=allowed_hosts)
 app.add_middleware(SessionMiddleware,secret_key=settings.SECRET_KEY,https_only=settings.SESSION_HTTPS_ONLY,
-                   same_site="lax", max_age=24*60*60,session_cookie="cifra_session")
+                   same_site="lax", max_age=24*60*60,session_cookie="university_demo_session")
 app.mount("/static",StaticFiles(directory=str(ROOT/"static")),name="static")
 templates=Jinja2Templates(directory=str(ROOT/"templates"))
 templates.env.filters["date_ru"]=lambda x: x.strftime("%d.%m.%Y") if x else "—"
