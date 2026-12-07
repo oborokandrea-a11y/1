@@ -48,9 +48,6 @@ templates.env.filters["date_ru"]=lambda x: x.strftime("%d.%m.%Y") if x else "—
 templates.env.filters["datetime_ru"]=lambda x: x.strftime("%d.%m.%Y · %H:%M") if x else "—"
 templates.env.filters["size_kb"]=lambda x:f"{x/1024:.0f} КБ" if x else "0 КБ"
 def display_updated_date(case):
-    # Demo-only display dates; actual database audit timestamps are untouched.
-    if case.is_demo:
-        return (datetime(2026,11,17)+timedelta(days=(int(case.id)-1)%8)).strftime("%d.%m.%Y")
     return case.updated_at.strftime("%d.%m.%Y") if case.updated_at else "—"
 
 templates.env.filters["display_updated_date"]=display_updated_date
@@ -247,7 +244,8 @@ async def logout(request:Request):
 @app.get("/dashboard",response_class=HTMLResponse)
 def dashboard(request:Request,db:Session=Depends(get_db)):
     user=require_user(request,db)
-    cases=db.scalars(scoped_agreements(db,user).order_by(desc(Agreement.updated_at)).limit(7)).all()
+    sort_ascending=request.query_params.get("updated")=="asc"
+    cases=db.scalars(scoped_agreements(db,user).order_by(Agreement.updated_at.asc().nulls_last() if sort_ascending else Agreement.updated_at.desc().nulls_last(),desc(Agreement.id)).limit(7)).all()
     if user.role=="STUDENT":
         return render(request,db,"student_home.html",user,active="dashboard",cases=cases)
     if user.role=="ENTERPRISE":
@@ -256,7 +254,7 @@ def dashboard(request:Request,db:Session=Depends(get_db)):
     total=db.scalar(select(func.count()).select_from(visible.subquery())) or 0
     done=db.scalar(select(func.count()).select_from(visible.where(Agreement.status=="COMPLETED").subquery())) or 0
     active=total-done
-    stage_counts=db.execute(select(Agreement.status,func.count(Agreement.id)).where(Agreement.is_demo.is_(False)).group_by(Agreement.status)).all()
+    stage_counts=db.execute(select(Agreement.status,func.count(Agreement.id)).where(Agreement.id.in_(visible.with_only_columns(Agreement.id))).group_by(Agreement.status)).all()
     tasks=list_tasks(db,user)
     open_tasks=[t for t in tasks if t.status!="DONE"]
     overdue=[t for t in open_tasks if t.due_at and t.due_at<datetime.utcnow()]
@@ -336,6 +334,9 @@ async def new_agreement_post(request:Request,db:Session=Depends(get_db)):
             notify(request,"Выберите студента","error");return go("/agreements/new")
     order=str(f.get("signing_order","university_first"))
     if order not in {"university_first","enterprise_first"}:order="university_first"
+    start=str(f.get("practice_start","")); end=str(f.get("practice_end",""))
+    if (start and not as_date(start)) or (end and not as_date(end)) or (start and end and end<start):
+        notify(request,"Дата окончания практики не может быть раньше даты начала. Проверьте период.","error");return go("/agreements/new")
     obj=Agreement(reference="TMP-"+secrets.token_hex(6).upper(),title=title,student_id=student_id,company_name=company,
                   practice_type=practice_type,practice_start=str(f.get("practice_start", ""))[:10],practice_end=str(f.get("practice_end", ""))[:10],
                   deadline_at=as_date(str(f.get("deadline_at",""))),signing_order=order,
@@ -472,7 +473,10 @@ async def task_create(request:Request,db:Session=Depends(get_db)):
             notify(request,"Задачи назначаются только по договору этого пользователя","error");return go("/tasks")
     pr=str(f.get("priority","normal"))
     if pr not in {"low","normal","high"}:pr="normal"
-    d=as_date(str(f.get("due_at","")))
+    raw_due=str(f.get("due_at",""))
+    d=as_date(raw_due)
+    if raw_due and (not d or d.date()<(datetime.utcnow()+timedelta(hours=3)).date()):
+        notify(request,"Укажите текущую или будущую дату срока поручения","error");return go("/tasks")
     t=Task(title=title,details=str(f.get("details",""))[:3000],created_by_id=user.id,assigned_to_id=recipient.id,
            agreement_id=case_id,due_at=d,priority=pr)
     db.add(t);db.flush();log_event(db,user,"task_created","task",t.id,f"Назначено: {recipient.username}; срок {d.date().isoformat() if d else 'без срока'}")
