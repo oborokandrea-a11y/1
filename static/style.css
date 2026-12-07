@@ -96,3 +96,5 @@ a{color:#075ed5}a:hover{color:#074ba7}
 .inside-layout .sidebar .sidenav a.selected{background:#1672f4;color:#fff;box-shadow:0 6px 16px rgba(0,85,205,.3)}
 .inside-layout .sidebar .sidebar-bottom{color:#d4e4ff}
 .inside-layout .sidebar .sidebar-bottom small{color:#9fb6d7}
+
+.password-field input{padding-right:145px}.password-field input::-ms-reveal,.password-field input::-ms-clear{display:none}.password-field button{font-size:11px;top:50%;transform:translateY(-50%);white-space:nowrap}.aligned-empty{padding:0 23px}.hero-buttons{flex-wrap:wrap;min-width:0}.hero-buttons .btn{max-width:100%;white-space:normal;text-align:center}@media(max-width:600px){.hero-buttons{flex-direction:column;align-items:stretch}.hero-buttons .btn{width:100%;min-width:0}.hero-copy{min-width:0}}
