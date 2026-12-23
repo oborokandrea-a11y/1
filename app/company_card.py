@@ -420,13 +420,13 @@ def build_docx(case,card):
     return buffer
 
 
-@router.get("/agreements/{agreement_id}/generate-docx")
 def download_filename(case, card, ext):
     from urllib.parse import quote
     parts=(card.student_name or "").split()
     label=(parts[0]+" "+parts[1][0]+"."+parts[2][0]+".") if len(parts)>=3 else (" ".join(parts) or "Договор")
     return "attachment; filename=agreement_"+str(case.id)+"."+ext+"; filename*=UTF-8"+chr(39)*2+quote(label+"."+ext)
 
+@router.get("/agreements/{agreement_id}/generate-docx")
 def download(request:Request,agreement_id:int,db:Session=Depends(get_db)):
     user=require_user(request,db);case,card=get_case(db,user,agreement_id)
     out=build_docx(case,card)

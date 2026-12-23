@@ -32,7 +32,7 @@
 </section>
 <section class="panel wide-panel" id="contract-preview">
 <div class="panel-header"><div><h2>{{"Тестовый PDF — карточка договора" if case.is_demo else "Текст договора"}}</h2><p>Документ доступен для просмотра на каждом этапе согласования всем подразделениям, участвующим в обработке договора.</p></div>
-{% if has_card %}<a class="btn btn-secondary btn-small" href="/agreements/{{case.id}}/generate-pdf">Скачать PDF</a>{% endif %}</div>
+{% if has_card %}<div class="form-actions"><a class="btn btn-secondary btn-small" href="/agreements/{{case.id}}/generate-docx">Скачать Word</a><a class="btn btn-secondary btn-small" href="/agreements/{{case.id}}/generate-pdf">Скачать PDF</a></div>{% endif %}</div>
 {% if preview_url %}
 <iframe src="{{preview_url}}" title="Предпросмотр договора {{(case.title.split(' — ')[-1].split(' ')[0] ~ ' ' ~ case.title.split(' — ')[-1].split(' ')[1][:1] ~ '. ' ~ case.title.split(' — ')[-1].split(' ')[2][:1] ~ '.') if case.reference.startswith('TEST-CIFRA-2026-') else case.reference}}" style="display:block;width:100%;height:750px;border:1px solid #d6dce6;border-radius:10px;background:white" loading="lazy"></iframe>
 <p class="quiet-empty">Если браузер не показывает PDF, <a href="{{preview_url}}" target="_blank" rel="noopener">откройте договор в отдельной вкладке</a>.</p>

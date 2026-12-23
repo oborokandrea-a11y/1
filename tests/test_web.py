@@ -192,3 +192,40 @@ def test_revision_attachments_and_reverse_signing_order():
             auth(client,username,role)
             client.post(f'/agreements/{case_id}/transition',data={'csrf_token':csrf(client,f'/agreements/{case_id}'),'action':action},follow_redirects=False)
             with SessionLocal() as db:assert db.get(Agreement,case_id).status==expected
+
+def test_student_word_download_route(monkeypatch):
+    from io import BytesIO
+    from types import SimpleNamespace
+    from docx import Document
+    from app import company_card
+
+    case = SimpleNamespace(id=71, student_id=1, is_demo=False)
+    card = SimpleNamespace(student_name="Тест Студент Иванович")
+    student = SimpleNamespace(id=1, role="STUDENT")
+    db = SimpleNamespace(get=lambda model, key: case if key == case.id else None,
+                         scalar=lambda query: card)
+    monkeypatch.setattr(company_card, "require_user", lambda request, session: student)
+
+    def draft(agreement, questionnaire):
+        output = BytesIO()
+        document = Document()
+        document.add_paragraph("Договор практики")
+        document.save(output)
+        output.seek(0)
+        return output
+
+    monkeypatch.setattr(company_card, "build_docx", draft)
+    from fastapi import FastAPI
+    api = FastAPI()
+    api.include_router(company_card.router)
+    api.dependency_overrides[company_card.get_db] = lambda: db
+    with TestClient(api) as client:
+        url = "/agreements/71/generate-docx"
+        response = client.get(url)
+        assert response.status_code == 200
+        assert response.headers["content-type"].endswith("wordprocessingml.document")
+        assert "attachment;" in response.headers["content-disposition"]
+        assert "agreement_71.docx" in response.headers["content-disposition"]
+        assert Document(BytesIO(response.content)).paragraphs[0].text == "Договор практики"
+        student.id = 2
+        assert client.get(url).status_code == 403
